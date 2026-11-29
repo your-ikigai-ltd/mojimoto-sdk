@@ -33,6 +33,26 @@ Writes everything Claude Code, Cursor and Codex need to work with your project:
 
 Pick agents with `--agent claude,cursor` (default: all). The MCP configs read `MOJIMOTO_WRITE_TOKEN` from your environment, so no token is written to your repo. Re-running keeps your edits to the skill unless you pass `--force`.
 
+## Move a site from Contentful
+
+First import the space in the app: open your project, go to **Get started** and choose **Import from Contentful**. Then, in your site's repository:
+
+```bash
+npx @mojimoto/cli migrate contentful --project my-site --token mjmt_your_read_token
+```
+
+It finds every place your code talks to Contentful and writes your coding agent a brief for moving it across:
+
+| File | For |
+| --- | --- |
+| `.claude/skills/mojimoto-from-contentful/SKILL.md` | Claude Code: how to move a site's code from Contentful to Mojimoto |
+| `.claude/skills/mojimoto-from-contentful/reference/contentful-map.md` | What every content type, field and locale is called now, the files that talk to Contentful, and any Contentful ids pasted into the code |
+| `.cursor/rules/mojimoto-from-contentful.mdc` | Cursor: the same guidance and map, as one rule |
+| `CONTENTFUL-MIGRATION.md` | Codex and people: the same again, as one file |
+| `.env.local` | `MOJIMOTO_ENDPOINT`, `MOJIMOTO_PROJECT` and `MOJIMOTO_TOKEN`, added beside what is there |
+
+Then tell your agent to follow it. Nothing in your code is changed by the command itself, and no Contentful secret is read out of your env files, only the names of the variables. Run it again after importing again to refresh the map.
+
 ## Configuration
 
 Each option can be passed as a flag or an environment variable:

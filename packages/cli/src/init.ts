@@ -34,7 +34,7 @@ export interface InitIO {
   cwd: string;
 }
 
-function parseAgents(value: string | undefined): Agent[] | string {
+export function parseAgents(value: string | undefined): Agent[] | string {
   if (!value || value === 'all') {
     return [...AGENTS];
   }
