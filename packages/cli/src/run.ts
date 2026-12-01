@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { init } from './init';
+import { migrate } from './migrate';
 
 export const VERSION = '0.1.0';
 
@@ -12,6 +13,7 @@ Usage:
   mojimoto init [options]        Set up Claude Code, Cursor or Codex to work with your project
   mojimoto types [options]       Download generated TypeScript types for your project
   mojimoto add-preview [options] Scaffold the Next.js slice-preview route
+  mojimoto migrate contentful    Brief your coding agent on moving this site's code from Contentful
 
 Options (types):
   --endpoint <url>      Delivery endpoint        (env: MOJIMOTO_ENDPOINT)
@@ -25,6 +27,13 @@ Options (init):
   --agent <names>       claude, cursor, codex or all (default: all)
   --endpoint <url>      Delivery endpoint        (default: https://mojimoto.com/api/v1)
   --force               Overwrite existing skill and rule files
+
+Options (migrate contentful):
+  --project <slug>      Project the space was imported into (env: MOJIMOTO_PROJECT)
+  --token <token>       Read token               (env: MOJIMOTO_TOKEN)
+  --agent <names>       claude, cursor, codex or all (default: all)
+  --endpoint <url>      Delivery endpoint        (default: https://mojimoto.com/api/v1)
+  --force               Overwrite an existing skill file
 
 Options (add-preview):
   --app-dir <path>      Next.js app directory    (default: app)
@@ -48,6 +57,9 @@ Examples:
 
   # Scaffold app/preview/[type]/[uid]/page.tsx + a components stub:
   mojimoto add-preview
+
+  # After importing a Contentful space in the app, in your site's repo:
+  npx @mojimoto/cli migrate contentful --project my-site --token mjmt_…
 `;
 
 export interface RunIO {
@@ -59,6 +71,8 @@ export interface RunIO {
   read?: (path: string) => Promise<string | null>;
   /** Defaults to checking the filesystem; injectable for tests. */
   exists?: (path: string) => boolean | Promise<boolean>;
+  /** Defaults to every file under a directory, leaving out dependencies and build output; injectable for tests. */
+  list?: (directory: string) => Promise<string[]>;
   /** Defaults to `console.log`. */
   out?: (message: string) => void;
   /** Defaults to `console.error`. */
@@ -84,6 +98,7 @@ export async function run(argv: string[], io: RunIO = {}): Promise<number> {
     });
   const exists = io.exists ?? ((path) => existsSync(path));
   const read = io.read ?? (async (path) => (existsSync(path) ? readFile(path, 'utf8') : null));
+  const list = io.list ?? listFiles;
   const out = io.out ?? ((m) => console.log(m));
   const err = io.err ?? ((m) => console.error(m));
   const env = io.env ?? process.env;
@@ -125,6 +140,10 @@ export async function run(argv: string[], io: RunIO = {}): Promise<number> {
 
   if (command === 'add-preview') {
     return addPreview(values, { write, exists, out, err, cwd });
+  }
+
+  if (command === 'migrate') {
+    return migrate(positionals.slice(1), values, { fetch: doFetch, write, read, list, out, err, env, cwd });
   }
 
   if (command !== 'types' && command !== 'generate-types') {
@@ -174,6 +193,45 @@ export async function run(argv: string[], io: RunIO = {}): Promise<number> {
 
   out(`✓ Wrote ${output} for project "${project}" (${types.split('\n').length} lines).`);
   return 0;
+}
+
+/** Folders that hold other people's code or what a build made, never the site's own source. */
+const SKIPPED_FOLDERS = new Set([
+  'node_modules',
+  '.git',
+  '.next',
+  '.nuxt',
+  '.output',
+  '.svelte-kit',
+  '.astro',
+  '.cache',
+  '.turbo',
+  '.vercel',
+  '.netlify',
+  'dist',
+  'build',
+  'out',
+  'coverage',
+  'vendor',
+]);
+
+async function listFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files: string[] = [];
+
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+
+    if (entry.isDirectory() && !SKIPPED_FOLDERS.has(entry.name)) {
+      files.push(...(await listFiles(path)));
+    }
+
+    if (entry.isFile()) {
+      files.push(path);
+    }
+  }
+
+  return files;
 }
 
 interface AddPreviewValues {
