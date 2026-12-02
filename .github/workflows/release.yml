@@ -28,7 +28,9 @@ jobs:
           # .npmrc, which npm then sends instead of doing the OIDC exchange.
 
       # Trusted publishing needs npm >= 11.5.1; Node 22 ships an older npm.
-      - run: npm install -g npm@latest
+      # Held at 11: npm 12 answers `npm info --json` with an array, which
+      # changesets 2 reads as "nothing is published" and republishes everything.
+      - run: npm install -g npm@11
 
       - run: pnpm install --frozen-lockfile
 
