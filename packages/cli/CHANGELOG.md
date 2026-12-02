@@ -1,5 +1,16 @@
 # @mojimoto/cli
 
+## 0.3.0
+
+### Minor Changes
+
+- 207fff6: `mojimoto migrate contentful` briefs your coding agent on moving a site's code from Contentful. After the space has been imported in the app, it finds every file that talks to Contentful, translates every content type, field, locale and pasted entry id with the import's map, writes that as a skill for Claude Code, a rule for Cursor and one file for everything else, and adds the Mojimoto connection to the site's env file.
+
+### Patch Changes
+
+- 7dc42ef: An unknown command now says to run `npx @mojimoto/cli@latest --help`, which works without the CLI installed and picks up the newest release. `mojimoto --version` prints the version that is installed, where it always said 0.1.0.
+- e8155e9: `mojimoto init` points agents at Mojimoto's llms.txt from the skill, the Cursor rule and the CLAUDE.md/AGENTS.md note, for everything the skill doesn't cover.
+
 ## 0.2.0
 
 ### Minor Changes
