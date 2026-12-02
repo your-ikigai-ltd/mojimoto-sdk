@@ -5,7 +5,10 @@ import { parseArgs } from 'node:util';
 import { init } from './init';
 import { migrate } from './migrate';
 
-export const VERSION = '0.1.0';
+declare const __CLI_VERSION__: string | undefined;
+
+// tsup swaps this for the version in package.json when it builds, tests run unbuilt.
+export const VERSION = typeof __CLI_VERSION__ === 'string' ? __CLI_VERSION__ : 'dev';
 
 export const HELP = `mojimoto — CLI for the Mojimoto headless CMS
 
@@ -147,7 +150,7 @@ export async function run(argv: string[], io: RunIO = {}): Promise<number> {
   }
 
   if (command !== 'types' && command !== 'generate-types') {
-    err(`Unknown command: ${command}\nRun \`mojimoto --help\` for usage.`);
+    err(`Unknown command: ${command}\nRun \`npx @mojimoto/cli@latest --help\` for usage.`);
     return 1;
   }
 
