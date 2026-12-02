@@ -43,6 +43,7 @@ describe('cli run', () => {
     const { errors, opts } = io();
     expect(await run(['frobnicate'], opts)).toBe(1);
     expect(errors[0]).toContain('Unknown command');
+    expect(errors[0]).toContain('npx @mojimoto/cli@latest --help');
   });
 
   it('reports missing required options', async () => {
