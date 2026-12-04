@@ -45,7 +45,9 @@ Keys are handled automatically — your override functions never need to set `ke
 
 ### `<MojiImage>`
 
-Renders a `media` URL string **or** a rich-text image node.
+Renders a `media` field, a plain address, or a rich-text image node. The alt text is the field's own
+unless you give it one. A media field is drawn at its own `width` and `height`, or with a `transform`
+at that size, the missing side worked out from the picture's shape.
 
 ```tsx
 import { MojiImage } from '@mojimoto/react';
@@ -74,6 +76,34 @@ import { MojiLink } from '@mojimoto/react';
 
 <MojiLink field={doc.data.cta_link} as={Link} className="btn">Get started</MojiLink>
 ```
+
+## Editing on the site
+
+`<MojimotoEdit>` lets people with a login
+[edit your site from your site](https://mojimoto.com/docs/concepts/editing-on-your-site). Put it once
+in your layout, and give the client an `editToken`.
+
+```tsx
+import { MojimotoEdit } from '@mojimoto/react/edit';
+
+<MojimotoEdit endpoint="https://mojimoto.com/api/v1" project="decentenergy" onRefresh={refetch} />
+```
+
+| Prop | Description |
+| --- | --- |
+| `endpoint`, `project` | The same as the client's. |
+| `onRefresh` | Fetch the page's content again in place. Without it the page is reloaded. |
+| `enter`, `exit` | Addresses on your own site to call when somebody starts and stops, if it caches its pages. |
+| `nonce` | The nonce for your content security policy, if it uses one. |
+
+`SliceZone` and `MojiImage` say which section and which picture they print. Anything of your own that
+has no words in it takes a `data-moji`:
+
+```tsx
+<section data-moji={section._edit}>
+```
+
+In Next.js use [`@mojimoto/next`](../next#editing-on-the-site), which does the rest for you.
 
 ## Provider (optional)
 

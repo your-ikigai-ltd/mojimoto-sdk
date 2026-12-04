@@ -7,7 +7,7 @@ export {
 } from './context';
 export { MojiRichText, type MojiRichTextProps, type MojiRichTextComponents } from './MojiRichText';
 export { MojiText, type MojiTextProps } from './MojiText';
-export { MojiImage, type MojiImageProps, type ImageTransform } from './MojiImage';
+export { MojiImage, type MojiImageProps, type MojiPicture, type ImageTransform } from './MojiImage';
 export { MojiLink, resolveHref, type MojiLinkProps } from './MojiLink';
 export {
   SliceZone,

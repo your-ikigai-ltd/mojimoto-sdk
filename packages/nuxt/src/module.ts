@@ -16,6 +16,11 @@ export interface ModuleOptions {
   lang?: string;
   /** Request draft content by default (needs a preview-capable token). */
   preview?: boolean;
+  /**
+   * Let people with a login edit the site from the site. Visitors get a script
+   * of a few hundred bytes and nothing else. Default `false`.
+   */
+  edit?: boolean;
   /** Auto-register `<MojiRichText>` etc. as global components. Default `true`. */
   components?: boolean;
 }
@@ -41,12 +46,14 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
       token?: string;
       lang?: string;
       preview?: boolean;
+      edit?: boolean;
     };
     publicConfig.endpoint = options.endpoint ?? process.env.MOJIMOTO_ENDPOINT ?? publicConfig.endpoint ?? '';
     publicConfig.project = options.project ?? process.env.MOJIMOTO_PROJECT ?? publicConfig.project ?? '';
     publicConfig.token = options.token ?? process.env.MOJIMOTO_TOKEN ?? publicConfig.token ?? '';
     publicConfig.lang = options.lang ?? publicConfig.lang ?? '';
     publicConfig.preview = options.preview ?? publicConfig.preview ?? false;
+    publicConfig.edit = options.edit ?? publicConfig.edit ?? false;
 
     // The SDK packages publish ESM/CJS; transpile so Nuxt handles them uniformly.
     nuxt.options.build.transpile.push('@mojimoto/vue', '@mojimoto/client', '@mojimoto/richtext');

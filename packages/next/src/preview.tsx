@@ -12,7 +12,7 @@
  * `/api/preview?secret=...&redirect=/some/path`.
  */
 import { type ComponentType, type ReactNode } from 'react';
-import type { MojimotoClient } from '@mojimoto/client';
+import { isEditToken, isReviewToken, type MojimotoClient } from '@mojimoto/client';
 import type { SliceComponents } from '@mojimoto/react';
 
 export interface PreviewHandlerOptions {
@@ -84,6 +84,92 @@ export function createExitPreviewHandler(options: { defaultRedirect?: string } =
     const url = new URL(request.url);
     return redirect(safeRedirect(url.searchParams.get('redirect'), options.defaultRedirect ?? '/'));
   };
+}
+
+export interface EditHandlerOptions {
+  /** The delivery endpoint, e.g. `https://mojimoto.com/api/v1`. */
+  endpoint: string;
+  /** Project slug. */
+  project: string;
+  /**
+   * The site's own token, to let review links show drafts too. It has to be one
+   * that cannot read drafts (no `preview` ability): Draft Mode is a cookie, so
+   * with one that can, somebody sent a single release could see everything.
+   */
+  token?: string;
+  /** Custom `fetch` implementation. */
+  fetch?: typeof fetch;
+}
+
+/**
+ * Turns Draft Mode on for somebody who has signed in to edit the site, and off
+ * when they stop. `<MojimotoEdit>` calls it; their sign-in is checked with
+ * Mojimoto first.
+ *
+ * ```ts
+ * // app/api/mojimoto/edit/route.ts
+ * import { createEditHandler } from '@mojimoto/next/preview';
+ *
+ * export const POST = createEditHandler({
+ *   endpoint: process.env.MOJIMOTO_ENDPOINT!,
+ *   project: 'decentenergy',
+ *   token: process.env.MOJIMOTO_TOKEN!,
+ * });
+ * ```
+ */
+export function createEditHandler(options: EditHandlerOptions) {
+  const projectUrl = `${options.endpoint.replace(/\/+$/, '')}/${options.project}`;
+
+  return async function POST(request: Request): Promise<Response> {
+    const { draftMode } = await import('next/headers');
+    const token = /^Bearer (\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
+
+    if (!token) {
+      (await draftMode()).disable();
+
+      return new Response(null, { status: 204 });
+    }
+
+    if (!isEditToken(token)) {
+      return new Response('That is not an editing session or a review link.', { status: 401 });
+    }
+
+    const doFetch = options.fetch ?? globalThis.fetch;
+    const kind = isReviewToken(token) ? 'review' : 'edit';
+
+    const session = await doFetch(`${projectUrl}/${kind}/session`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      cache: 'no-store',
+    });
+
+    if (!session.ok) {
+      return new Response('That has run out.', { status: 401 });
+    }
+
+    if (kind === 'review' && !(await onlyReadsPublished(doFetch, projectUrl, options.token))) {
+      console.warn('[mojimoto] Review links need createEditHandler({ token }) with a token that cannot read drafts.');
+
+      return new Response('This site cannot show review links.', { status: 403 });
+    }
+
+    (await draftMode()).enable();
+
+    return new Response(null, { status: 204 });
+  };
+}
+
+/** Whether a token is turned down when it asks for drafts. */
+async function onlyReadsPublished(doFetch: typeof fetch, projectUrl: string, token: string | undefined): Promise<boolean> {
+  if (!token) {
+    return false;
+  }
+
+  const answer = await doFetch(`${projectUrl}/documents?ref=preview&per_page=1`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    cache: 'no-store',
+  });
+
+  return answer.ok && (answer.headers.get('x-mojimoto-preview') ?? '').startsWith('denied');
 }
 
 /** A delivery client, or a factory that returns one (sync or async). */

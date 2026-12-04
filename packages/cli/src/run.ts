@@ -259,7 +259,8 @@ import { cms } from '${clientImport}';
 import { components } from '${componentsImport}';
 
 // Renders a single Mojimoto section in isolation so the CMS can screenshot it.
-// Point each model's preview path at "/preview/{type}/{uid}".
+// Point each section type's preview path at "/preview/{type}/{uid}". Page types
+// keep their real address, such as "/{uid}".
 export default createSlicePreviewPage({ client: cms, components });
 `;
 }
@@ -310,7 +311,8 @@ async function addPreview(values: AddPreviewValues, io: AddPreviewIO): Promise<n
     `\nNext steps:\n` +
       `  1. Fill in ${componentsImport} with your section components.\n` +
       `  2. Ensure ${clientImport} exports a \`cms\` delivery client.\n` +
-      `  3. Set each model's preview path to "/preview/{type}/{uid}" and the project's preview base URL in Mojimoto.`,
+      `  3. In Mojimoto, set each section type's preview path to "/preview/{type}/{uid}" (page types keep their real address)\n` +
+      `     and the project's site address.`,
   );
 
   return 0;

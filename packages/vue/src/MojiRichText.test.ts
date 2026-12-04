@@ -60,6 +60,16 @@ describe('MojiImage', () => {
     expect(img.attributes('src')).toBe('https://img.test/a.jpg?w=800&fm=webp');
     expect(img.attributes('alt')).toBe('A');
   });
+
+  it('draws a media field at its own size, or the transform\'s with the same shape', () => {
+    const media = { id: 3, url: 'https://img.test/a.jpg', alt: null, width: 2000, height: 1000, content_type: 'image/jpeg', fit: 'cover' as const };
+
+    const own = mount(MojiImage, { props: { field: media } }).find('img');
+    const scaled = mount(MojiImage, { props: { field: media, transform: { width: 600 } } }).find('img');
+
+    expect([own.attributes('width'), own.attributes('height')]).toEqual(['2000', '1000']);
+    expect([scaled.attributes('width'), scaled.attributes('height')]).toEqual(['600', '300']);
+  });
 });
 
 describe('MojiLink', () => {

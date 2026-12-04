@@ -76,6 +76,26 @@ const components = {
 <MojiLink :field="doc.data.cta_link" :as="RouterLink">Read more</MojiLink>
 ```
 
+## Editing on the site
+
+Let people with a login [edit your site from your site](https://mojimoto.com/docs/concepts/editing-on-your-site).
+Add the script to your page, and give the client the editor's token:
+
+```html
+<script src="https://mojimoto.com/edit.js" data-project="decentenergy" defer></script>
+```
+
+```ts
+import { browserEditToken, createClient } from '@mojimoto/client';
+
+const cms = createClient({ endpoint, project, token, editToken: browserEditToken });
+```
+
+`MojiImage` says which picture it prints. Put `:data-moji="section._edit"` on your sections so they can
+be moved. When something changes that needs the page drawn again, the editor reloads it. To fetch again
+in place, listen for `REFRESH_EVENT` from `@mojimoto/client` and call `event.preventDefault()`. In Nuxt,
+[`@mojimoto/nuxt`](../nuxt#editing-on-the-site) does all of this for you.
+
 ## Composables
 
 Reactive, client-side data fetching (re-runs when args change, aborts on cleanup):

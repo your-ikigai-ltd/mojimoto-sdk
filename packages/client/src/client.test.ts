@@ -134,3 +134,90 @@ describe('createClient', () => {
     await expect(cms.query()).rejects.toBeInstanceOf(MojimotoError);
   });
 });
+
+describe('somebody editing the site', () => {
+  const doc = { id: 1, uid: 'home', type: 'page', lang: 'en-gb', status: 'draft', published_at: null, updated_at: '', data: {} };
+
+  it('asks for marked drafts as them', async () => {
+    const fetch = vi.fn().mockResolvedValue(jsonResponse(page([doc], 1, 1)));
+    const cms = createClient({ ...base, fetch, editToken: 'mjed_abc123' });
+
+    await cms.byUid('page', 'home');
+
+    const [url, init] = fetch.mock.calls[0]!;
+
+    expect(url).toContain('ref=preview');
+    expect(url).toContain('edit=1');
+    expect(init).toMatchObject({ cache: 'no-store', headers: { Authorization: 'Bearer mjed_abc123' } });
+  });
+
+  it('gives everyone else what they always got', async () => {
+    const fetch = vi.fn().mockImplementation(async () => jsonResponse(page([doc], 1, 1)));
+
+    for (const editToken of [undefined, null, '', 'mjmt_a_write_token', 'mjed_not a token', () => undefined]) {
+      await createClient({ ...base, fetch, editToken }).byUid('page', 'home');
+    }
+
+    for (const [url, init] of fetch.mock.calls) {
+      expect(url).not.toContain('edit=1');
+      expect(url).not.toContain('ref=preview');
+      expect(init).toMatchObject({ headers: { Authorization: 'Bearer secret-token' } });
+      expect(init).not.toHaveProperty('cache');
+    }
+  });
+
+  it('falls back to the published site when their session has ended, and stops asking', async () => {
+    const fetch = vi.fn().mockImplementation(async (url: string) =>
+      url.includes('edit=1') ? jsonResponse({ message: 'No.' }, 401) : jsonResponse(page([doc], 1, 1)),
+    );
+    const cms = createClient({ ...base, fetch, editToken: 'mjed_ended' });
+
+    expect(await cms.byUid('page', 'home')).toEqual(doc);
+    expect(await cms.byUid('page', 'home')).toEqual(doc);
+
+    const asked = fetch.mock.calls.filter(([url]) => String(url).includes('edit=1'));
+
+    expect(asked).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('goes on asking for drafts after one thing they may not read', async () => {
+    const fetch = vi.fn().mockImplementation(async (url: string) =>
+      url.includes('edit=1') ? jsonResponse({ message: 'No.' }, 403) : jsonResponse(page([doc], 1, 1)),
+    );
+    const cms = createClient({ ...base, fetch, editToken: 'mjrv_abc' });
+
+    await cms.byUid('page', 'home');
+    await cms.byUid('page', 'home');
+
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes('edit=1'))).toHaveLength(2);
+  });
+
+  it('falls back when Mojimoto cannot be reached for drafts, and asks again next time', async () => {
+    const fetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('edit=1')) {
+        throw new TypeError('Failed to fetch');
+      }
+
+      return jsonResponse(page([doc], 1, 1));
+    });
+    const cms = createClient({ ...base, fetch, editToken: 'mjed_abc123' });
+
+    expect(await cms.byUid('page', 'home')).toEqual(doc);
+    expect(await cms.byUid('page', 'home')).toEqual(doc);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('reads the token on every request when it is a function', async () => {
+    const fetch = vi.fn().mockImplementation(async () => jsonResponse(page([doc], 1, 1)));
+    let token: string | undefined;
+    const cms = createClient({ ...base, fetch, editToken: () => token });
+
+    await cms.byUid('page', 'home');
+    token = 'mjed_later';
+    await cms.byUid('page', 'home');
+
+    expect(fetch.mock.calls[0]![0]).not.toContain('edit=1');
+    expect(fetch.mock.calls[1]![0]).toContain('edit=1');
+  });
+});
