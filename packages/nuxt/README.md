@@ -38,6 +38,7 @@ MOJIMOTO_TOKEN="your-read-token"
 | `token` | `MOJIMOTO_TOKEN` | **Read** token. |
 | `lang` | — | Default locale. |
 | `preview` | — | Request drafts by default. |
+| `edit` | - | Let people with a login [edit the site from the site](#editing-on-the-site) (default `false`). |
 | `components` | — | Register global components (default `true`). |
 
 > **Token visibility:** the read token is placed in **public** runtime config, so it's available
@@ -108,6 +109,33 @@ export default defineEventHandler((event) => {
 ```
 
 > Use a **preview-capable** token (`MOJIMOTO_TOKEN`) so draft requests are authorized.
+
+## Editing on the site
+
+Let people with a login [edit your site from your site](https://mojimoto.com/docs/concepts/editing-on-your-site):
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@mojimoto/nuxt'],
+  mojimoto: { edit: true },
+});
+```
+
+The module adds the editor's script, reads the editor's cookie on the server and in the browser, and
+fetches again in place when something changes. A page drawn on the server for somebody who is editing
+is sent with `Cache-Control: private, no-store`. Put `data-moji` on your sections so they can be moved,
+and on pictures you print without `<MojiImage>`:
+
+```vue
+<section v-for="section in page.data.sections" :key="section.id" :data-moji="section._edit">
+```
+
+Pages that are prerendered, or held by an `swr` or `isr` route rule, are the same for everybody and
+do not show drafts.
+
+The module has no options for `data-enter`, `data-exit` or a nonce. To use them, put the script tag in
+`app.head` yourself, and the module leaves it be.
 
 ## License
 

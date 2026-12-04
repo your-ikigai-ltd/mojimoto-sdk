@@ -7,9 +7,14 @@ declare module 'next/headers' {
     enable(): void;
     disable(): void;
   }>;
+
+  export function cookies(): Promise<{
+    get(name: string): { name: string; value: string } | undefined;
+  }>;
 }
 
 declare module 'next/navigation' {
   export function redirect(url: string): never;
   export function notFound(): never;
+  export function useRouter(): { refresh(): void };
 }

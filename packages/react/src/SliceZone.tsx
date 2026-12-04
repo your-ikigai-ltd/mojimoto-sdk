@@ -1,5 +1,5 @@
 import { type ComponentType, Fragment, type ReactNode } from 'react';
-import type { MojimotoBlock, MojimotoDocument, MojimotoSlice } from '@mojimoto/client';
+import { hasEditMarks, type MojimotoBlock, type MojimotoDocument, type MojimotoSlice } from '@mojimoto/client';
 
 // `process` may be absent in the browser; bundlers (Next, Vite) replace
 // `process.env.NODE_ENV` at build time. Declared locally to avoid pulling in
@@ -62,6 +62,23 @@ function isRenderable<T extends MojimotoSlice>(slice: unknown): slice is T {
 }
 
 /**
+ * A key per slice that stays with it when the slices are put in another order,
+ * so a section that only moved is moved rather than drawn from nothing.
+ */
+function keysFor(slices: MojimotoSlice[]): string[] {
+  const seen = new Map<string, number>();
+
+  return slices.map((slice) => {
+    const base = `${slice.type}-${slice.id}`;
+    const before = seen.get(base) ?? 0;
+
+    seen.set(base, before + 1);
+
+    return before === 0 ? base : `${base}-${before}`;
+  });
+}
+
+/**
  * Renders an ordered list of section documents by mapping each one's content
  * type to a component. This is the same primitive used to render pages and to
  * render a single section in the preview route, so previews match production.
@@ -83,6 +100,8 @@ export function SliceZone<C = unknown, T extends MojimotoSlice = MojimotoDocumen
     return null;
   }
 
+  const keys = keysFor(renderable);
+
   return (
     <>
       {renderable.map((slice, index) => {
@@ -98,11 +117,21 @@ export function SliceZone<C = unknown, T extends MojimotoSlice = MojimotoDocumen
           return null;
         }
 
-        return (
-          <Fragment key={`${slice.type}-${slice.id}-${index}`}>
-            <Component slice={slice} index={index} slices={renderable} context={context as C} />
-          </Fragment>
-        );
+        const key = keys[index];
+        const section = <Component slice={slice} index={index} slices={renderable} context={context as C} />;
+
+        // A section with words in it is found by those, which leaves the page's own markup as it is.
+        const needsSaying = slice._edit !== undefined && !hasEditMarks(slice.data);
+
+        if (needsSaying) {
+          return (
+            <div key={key} data-moji={slice._edit} style={{ display: 'contents' }}>
+              {section}
+            </div>
+          );
+        }
+
+        return <Fragment key={key}>{section}</Fragment>;
       })}
     </>
   );

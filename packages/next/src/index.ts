@@ -1,4 +1,4 @@
-import { createClient, type MojimotoClient, type MojimotoClientOptions } from '@mojimoto/client';
+import { createClient, EDIT_COOKIE, isEditToken, type MojimotoClient, type MojimotoClientOptions } from '@mojimoto/client';
 
 export type { MojimotoClient } from '@mojimoto/client';
 export { MojimotoError } from '@mojimoto/client';
@@ -35,12 +35,15 @@ export function createMojimotoClient(options: NextClientOptions): MojimotoClient
   const { revalidate, tags, fetch: customFetch, ...rest } = options;
   const baseFetch = customFetch ?? globalThis.fetch;
 
-  const instrumented: typeof fetch = (input, init) =>
-    baseFetch(input, {
+  const instrumented: typeof fetch = (input, init) => {
+    const isUncached = init?.cache === 'no-store';
+
+    return baseFetch(input, {
       ...init,
       // `next` is a Next.js extension to RequestInit.
-      next: { revalidate, tags },
+      ...(isUncached ? {} : { next: { revalidate, tags } }),
     } as RequestInit);
+  };
 
   return createClient({ ...rest, fetch: instrumented });
 }
@@ -48,7 +51,9 @@ export function createMojimotoClient(options: NextClientOptions): MojimotoClient
 /**
  * Like {@link createMojimotoClient}, but reads Next.js Draft Mode to decide
  * whether to request preview (draft) content. Call from a Server Component or
- * route handler. Requires a token with the `preview` ability when drafts are on.
+ * route handler. Requires a token with the `preview` ability when drafts are on,
+ * unless they are on because somebody is editing the site: their own sign-in
+ * is used for that (see `createEditHandler`).
  *
  * ```ts
  * const cms = await createDraftAwareClient({ endpoint, project, token });
@@ -57,13 +62,22 @@ export function createMojimotoClient(options: NextClientOptions): MojimotoClient
  */
 export async function createDraftAwareClient(options: NextClientOptions): Promise<MojimotoClient> {
   // Imported lazily so the module stays usable outside a request scope.
-  const { draftMode } = await import('next/headers');
+  const { cookies, draftMode } = await import('next/headers');
   const { isEnabled } = await draftMode();
+
+  if (!isEnabled) {
+    return createMojimotoClient({ ...options, preview: false });
+  }
+
+  // Asking for cookies makes a page dynamic, so only a page in Draft Mode does.
+  const editToken = (await cookies()).get(EDIT_COOKIE)?.value;
 
   return createMojimotoClient({
     ...options,
-    preview: isEnabled,
+    // Once a sign-in or a review link has run out, what is left is the published site.
+    preview: !isEditToken(editToken),
+    editToken,
     // Drafts must never be cached across requests.
-    revalidate: isEnabled ? 0 : options.revalidate,
+    revalidate: 0,
   });
 }
