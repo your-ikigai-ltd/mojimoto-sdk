@@ -1,3 +1,4 @@
+import { isEditToken } from './edit';
 import { MojimotoError } from './error';
 import type {
   FetchOptions,
@@ -88,23 +89,64 @@ export function createClient(options: MojimotoClientOptions): MojimotoClient {
     return url.toString();
   }
 
+  let refusedEditToken: string | undefined;
+
+  function currentEditToken(): string | undefined {
+    const value = typeof options.editToken === 'function' ? options.editToken() : options.editToken;
+
+    return isEditToken(value) && value !== refusedEditToken ? value : undefined;
+  }
+
   async function request<R>(url: string, signal?: AbortSignal): Promise<R> {
+    const editToken = currentEditToken();
+
+    if (!editToken) {
+      return send<R>(url, options.token, maxAttempts, signal);
+    }
+
+    const editUrl = new URL(url);
+    editUrl.searchParams.set('ref', 'preview');
+    editUrl.searchParams.set('edit', '1');
+
+    try {
+      return await send<R>(editUrl.toString(), editToken, maxAttempts, signal, { cache: 'no-store' });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+
+      const isRefused = error instanceof MojimotoError && error.status === 401;
+
+      if (isRefused) {
+        refusedEditToken = editToken;
+      }
+
+      return send<R>(url, options.token, maxAttempts, signal);
+    }
+  }
+
+  async function send<R>(
+    url: string,
+    token: string,
+    attempts: number,
+    signal?: AbortSignal,
+    extra: RequestInit = {},
+  ): Promise<R> {
     let lastError: unknown;
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    for (let attempt = 1; attempt <= attempts; attempt++) {
       let res: Response;
       try {
         res = await doFetch(url, {
           headers: {
-            Authorization: `Bearer ${options.token}`,
+            Authorization: `Bearer ${token}`,
             Accept: 'application/json',
             ...options.headers,
           },
           signal,
+          ...extra,
         });
       } catch (err) {
         // Network-level failure. Retry unless aborted or out of attempts.
-        if (signal?.aborted || attempt >= maxAttempts) throw err;
+        if (signal?.aborted || attempt >= attempts) throw err;
         lastError = err;
         await backoffWait(attempt, undefined, signal);
         continue;
@@ -121,7 +163,7 @@ export function createClient(options: MojimotoClientOptions): MojimotoClient {
       } catch {
         /* keep raw text */
       }
-      const redacted = url.replace(encodeURIComponent(options.token), '***');
+      const redacted = url.replace(encodeURIComponent(token), '***');
       const error = new MojimotoError(
         `Mojimoto request failed (${res.status})`,
         res.status,
@@ -129,7 +171,7 @@ export function createClient(options: MojimotoClientOptions): MojimotoClient {
         body,
       );
 
-      if (attempt < maxAttempts && isRetryableStatus(res.status)) {
+      if (attempt < attempts && isRetryableStatus(res.status)) {
         lastError = error;
         const retryAfter = parseRetryAfter(res.headers.get('retry-after'));
         await backoffWait(attempt, retryAfter, signal);

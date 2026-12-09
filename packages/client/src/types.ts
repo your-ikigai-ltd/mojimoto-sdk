@@ -3,10 +3,21 @@ import type { MojiLink, MojiRichText } from '@mojimoto/richtext';
 export type { MojiLink, MojiRichText };
 
 /**
- * A `media` field is delivered as an absolute URL string (or `null`).
- * Image transforms can be appended as query params once enabled server-side.
+ * A `media` field: the file's address and what is known about it, or `null`.
+ * `id` is null for a picture given only by its address. Image transforms can
+ * be added to `url` as query params once switched on.
  */
-export type MojiMedia = string | null;
+export type MojiMedia = {
+  id: number | null;
+  url: string;
+  alt: string | null;
+  width: number | null;
+  height: number | null;
+  content_type: string | null;
+  fit: 'cover' | 'contain';
+  /** Where this came from. Only there while somebody is editing. */
+  _edit?: string;
+} | null;
 
 /** A `location` field. */
 export type MojiLocation = { lat: number; lon: number } | null;
@@ -30,6 +41,8 @@ export interface MojimotoDocument<T extends string = string, D = Record<string, 
   published_at: string | null;
   updated_at: string;
   data: D;
+  /** Where on the page's entry this came from. Only there while somebody is editing. */
+  _edit?: string;
 }
 
 /**
@@ -40,6 +53,8 @@ export interface MojimotoBlock<T extends string = string, D = Record<string, unk
   id: string;
   type: T;
   data: D;
+  /** Where in its entry this came from. Only there while somebody is editing. */
+  _edit?: string;
 }
 
 /** Anything a slice zone can render: a referenced entry or an inline block. */
@@ -65,6 +80,13 @@ export interface MojimotoClientOptions {
   token: string;
   /** Request draft content (`?ref=preview`). Requires a preview-capable token. */
   preview?: boolean;
+  /**
+   * Somebody editing the site from the site itself: the value of their
+   * `mojimoto_edit` cookie. Their requests get drafts, marked with where each
+   * piece came from, and anything that goes wrong with them falls back to what
+   * every other visitor gets. Pass a function to read it on each request.
+   */
+  editToken?: string | null | (() => string | null | undefined);
   /** Default locale, applied when a call omits one. */
   lang?: string;
   /** Custom `fetch` implementation (e.g. a framework-instrumented one). */

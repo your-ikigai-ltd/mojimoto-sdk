@@ -30,6 +30,7 @@ const cms = createClient({
 | `preview` | `boolean` | Request drafts (`?ref=preview`) by default. |
 | `fetch` | `typeof fetch` | Custom fetch (e.g. for Node < 18 or instrumentation). |
 | `headers` | `Record<string,string>` | Extra headers merged into every request. |
+| `editToken` | `string \| () => string` | Somebody [editing the site from the site](#editing-on-the-site). |
 | `retry` | `number \| RetryOptions` | Retry transient failures (429/5xx, network) with exponential backoff. Off by default. |
 
 ```ts
@@ -82,6 +83,45 @@ const home = await cms.byUid('page', 'home', { depth: 2 });
 // home.data.sections → full section documents, in order.
 // Beyond the depth budget a link collapses to { id, type, uid }.
 ```
+
+## Editing on the site
+
+People with a login can [edit your site from your site](https://mojimoto.com/docs/concepts/editing-on-your-site).
+While they do, the editor keeps their token in a cookie called `mojimoto_edit`. Pass it as
+`editToken` and their requests get drafts, marked with where each piece came from. Everybody else
+gets what they always did, and so do they once it has run out.
+
+```ts
+import { createClient, editTokenFrom } from '@mojimoto/client';
+
+// On a server: one client for each request.
+const cms = createClient({ ...options, editToken: editTokenFrom(request) });
+```
+
+```ts
+import { browserEditToken, createClient } from '@mojimoto/client';
+
+// In the browser: read on every request.
+const cms = createClient({ ...options, editToken: browserEditToken });
+```
+
+Text carries an invisible mark while somebody is editing. Code that compares text, measures it or
+makes something from it takes the mark off first:
+
+```ts
+import { stripEditMarks } from '@mojimoto/client';
+
+const anchor = slugify(stripEditMarks(section.data.heading));
+```
+
+| Export | What it does |
+| --- | --- |
+| `EDIT_COOKIE` | The cookie's name, `mojimoto_edit`. |
+| `editTokenFrom(request)` | The token in a `Request`, a Node or Express request, or a `Cookie` header. `undefined` for a visitor. |
+| `browserEditToken()` | The token in this browser, or `undefined`. |
+| `isEditToken(value)`, `isReviewToken(value)` | Whether all of a value matches `^mj(ed\|rv)_\w+$`, and whether it came from a sign-off link. |
+| `stripEditMarks(text)`, `hasEditMarks(value)` | Take the marks off text, or look for them. |
+| `REFRESH_EVENT` | The event on `window` that asks the page to fetch its content again. Call `event.preventDefault()` once you have, or the page is reloaded. |
 
 ## Verifying webhooks
 

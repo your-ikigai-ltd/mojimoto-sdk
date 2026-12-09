@@ -28,6 +28,11 @@
       "types": "./dist/preview.d.ts",
       "import": "./dist/preview.js",
       "require": "./dist/preview.cjs"
+    },
+    "./edit": {
+      "types": "./dist/edit.d.ts",
+      "import": "./dist/edit.js",
+      "require": "./dist/edit.cjs"
     }
   },
   "main": "./dist/index.cjs",
